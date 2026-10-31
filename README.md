@@ -6,6 +6,8 @@ The game has its own portable engine and does not modify the Apotris executables
 
 Wii Homebrew Channel and installable 3DS CIA builds: see [console instructions](docs/console-builds.md).
 
+Also, btw, this game is made using AI cuz I don't know how to code at all, but I hope that isn't an issue.
+
 ## Play and customize
 
 - Keyboard: arrows or WASD to steer; Enter/Space to select; Escape to go back or pause; P to pause; R to restart during play. Close the window to exit.
