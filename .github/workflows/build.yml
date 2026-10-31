@@ -1,0 +1,64 @@
+name: build
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - run: make test && make
+      - run: SDL_VIDEODRIVER=dummy ./build/snake --smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snake-linux
+          path: build/snake
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: true
+          install: make mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-SDL2
+      - run: make test && make
+      - run: cp /ucrt64/bin/SDL2.dll build/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: snake-windows
+          path: |
+            build/snake.exe
+            build/SDL2.dll
+  handheld:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -f Makefile.3ds
+      - run: tools/setup-cia-tools.sh
+      - run: BANNERTOOL="$PWD/build/cia-tools/bannertool/output/linux-x86_64/bannertool" MAKEROM="$PWD/build/cia-tools/Project_CTR/makerom/bin/makerom" tools/build-cia.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aposnake-3ds
+          path: |
+            build/3ds/Aposnake.3dsx
+            build/3ds/Aposnake.smdh
+            build/3ds/Aposnake.cia
+  wii:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkitppc@sha256:d50f8a886f2ce1d3c22685a774afb0845379876b47d9b41a9b729f4f63a54813
+    steps:
+      - uses: actions/checkout@v4
+      - run: make -f Makefile.wii
+      - run: |
+          mkdir -p build/hbc/apps/Aposnake
+          cp build/wii/Aposnake.dol build/hbc/apps/Aposnake/boot.dol
+          cp packaging/meta.xml build/hbc/apps/Aposnake/
+          cp assets/branding/hbc-icon.png build/hbc/apps/Aposnake/icon.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aposnake-wii
+          path: build/hbc/

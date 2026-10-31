@@ -1,0 +1,4 @@
+/build/
+*.cfg
+*.tmp
+*.cfg.bak

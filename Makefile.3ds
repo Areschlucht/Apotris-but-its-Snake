@@ -1,0 +1,39 @@
+# Invoke: make -f Makefile.3ds (requires devkitPro devkitARM + libctru).
+ifeq ($(strip $(DEVKITARM)),)
+$(error Set DEVKITARM to your devkitPro devkitARM directory)
+endif
+include $(DEVKITARM)/3ds_rules
+export LD := $(CC)
+TARGET := Aposnake
+BUILD := build/3ds
+SOURCES := src/core src/app src/platform
+INCLUDES := src/core src/app
+ARCH := -march=armv6k -mtune=mpcore -mfloat-abi=hard -mtp=soft
+CFLAGS := -g -Wall -O2 -std=c11 -mword-relocations -ffunction-sections $(ARCH)
+CFLAGS += $(INCLUDE) -D__3DS__
+LDFLAGS := -specs=3dsx.specs -g $(ARCH) -Wl,-Map,$(notdir $*.map)
+LIBS := -lctru -lm
+LIBDIRS := $(CTRULIB)
+ifneq ($(notdir $(CURDIR)),3ds)
+export OUTPUT := $(CURDIR)/$(BUILD)/$(TARGET)
+export TOPDIR := $(CURDIR)
+export VPATH := $(foreach dir,$(SOURCES),$(CURDIR)/$(dir))
+export DEPSDIR := $(CURDIR)/$(BUILD)
+export OFILES := snake.o app.o ui.o visuals.o controls.o 3ds.o
+export INCLUDE := $(foreach dir,$(INCLUDES),-I$(CURDIR)/$(dir)) $(foreach dir,$(LIBDIRS),-I$(dir)/include) -I$(CURDIR)/$(BUILD)
+export LIBPATHS := $(foreach dir,$(LIBDIRS),-L$(dir)/lib)
+.PHONY: all clean
+all:
+	mkdir -p $(BUILD)
+	$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile.3ds
+clean:
+	rm -rf $(BUILD)
+else
+.PHONY: all
+all: $(OUTPUT).3dsx
+$(OUTPUT).smdh: $(TOPDIR)/assets/branding/icon-48.png
+	smdhtool --create "Aposnake" "Aposnake" "Areschlucht" $< $@
+$(OUTPUT).3dsx: $(OUTPUT).elf $(OUTPUT).smdh
+$(OUTPUT).elf: $(OFILES)
+-include $(DEPSDIR)/*.d
+endif

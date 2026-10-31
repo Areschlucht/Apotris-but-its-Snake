@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<app version="1">
+  <name>Aposnake</name>
+  <coder>Areschlucht</coder>
+  <version>1.0</version>
+  <release_date>20261031000000</release_date>
+  <short_description>Customizable Snake</short_description>
+  <long_description>Snake with Marathon, Custom, Sprint and Zen modes. Customize four-color palettes, save palette profiles, change skins and UI scale, and remap controls.
+Hold the Wii Remote sideways: D-pad to move, 2 to confirm, 1 to go back, Plus to pause, B to boost. Classic Controller: D-pad or left stick, A to confirm, B to go back, Plus to pause, ZR to boost. HOME exits to the loader.</long_description>
+</app>
