@@ -2,6 +2,7 @@
 BasicInfo:
   Title                   : Aposnake
   ProductCode             : CTR-P-APSN
+  Logo                    : Homebrew
 
 
 TitleInfo:
@@ -143,7 +144,7 @@ AccessControlInfo:
 
 
 SystemControlInfo:
-  SaveDataSize: 0KB # Change if the app uses savedata
+  SaveDataSize: 128KB
   RemasterVersion: 1
   StackSize: 0x40000
 

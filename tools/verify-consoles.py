@@ -27,6 +27,8 @@ assert content+content_size<=len(cia) and header==0x2020 and kind==version==0
 assert struct.unpack_from('>I',cia,tmd)[0]==0x10004
 body=tmd+0x140
 assert struct.unpack_from('>Q',cia,body+0x4c)[0]==0x000400000F205700
+save_size=struct.unpack_from('<I',cia,body+0x5a)[0]
+assert save_size==128*1024
 assert struct.unpack_from('>H',cia,body+0x9e)[0]==1
 record=body+0x9c4
 size=struct.unpack_from('>Q',cia,record+8)[0]
@@ -36,6 +38,11 @@ ncch=cia[content:content+size]
 assert ncch[0x100:0x104]==b'NCCH'
 assert struct.unpack_from('<Q',ncch,0x118)[0]==0x000400000F205700
 assert hashlib.sha256(ncch[0x200:0x600]).digest()==ncch[0x160:0x180]
+assert struct.unpack_from('<Q',ncch,0x3c0)[0]==save_size
+logo_offset,logo_units=struct.unpack_from('<II',ncch,0x198)
+logo_start,logo_size=logo_offset*512,logo_units*512
+assert logo_start>=0xa00 and logo_size==0x2000 and logo_start+logo_size<=len(ncch)
+assert hashlib.sha256(ncch[logo_start:logo_start+logo_size]).digest()==ncch[0x130:0x150]
 start,length=struct.unpack_from('<II',ncch,0x1a0);start*=512;length*=512
 exefs=ncch[start:start+length]
 assert hashlib.sha256(exefs[:512]).digest()==ncch[0x1c0:0x1e0]
@@ -51,4 +58,4 @@ assert files['icon']==(root/'build/3ds/Aposnake.smdh').read_bytes()
 assert files['banner']==(root/'build/3ds/Aposnake.bnr').read_bytes()
 assert files['icon'][:4]==b'SMDH' and files['banner'][:4]==b'CBMD'
 assert (root/'build/3ds/Aposnake.3dsx').read_bytes()[:4]==b'3DSX'
-print('3DS CIA: title ID, TMD content hash, NCCH/exheader/ExeFS hashes, icon/banner identity and 3DSX header valid')
+print('3DS CIA: title ID, title save size, TMD content hash, NCCH logo/exheader/ExeFS hashes, icon/banner identity and 3DSX header valid')

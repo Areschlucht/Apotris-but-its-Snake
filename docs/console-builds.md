@@ -48,9 +48,10 @@ The installable title ID is `000400000F205700`; the product code is `CTR-P-APSN`
 The app icon follows the supplied outlined-tile snake. The top-screen Home Menu
 banner reads APOSNAKE in original pixel lettering inspired by the reference text.
 During play, the top screen runs the game and the bottom screen shows controls.
-The save path remains `sdmc:/3ds/Snake/settings.cfg`, preserving existing settings
-from previous builds. The directory name is intentionally unchanged. The CIA
-and 3DSX share that save. Default controls and New 3DS remapping are unchanged.
+The CIA includes the full game, icon, banner, and launch logo. To play from the
+HOME Menu, install `Aposnake.cia` by itself. The installed game stores settings and
+scores in its own 3DS save archive. On first launch it imports an existing
+`sdmc:/3ds/Snake/settings.cfg` if present. The 3DSX continues to use that SD file,+and subsequent changes are saved independently by each launch option.
 
 ## Rebuild
 
