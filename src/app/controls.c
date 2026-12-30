@@ -90,7 +90,44 @@ static void press(App *a,int device,int code) {
  }
  activate(a,device,controls_lookup(a,device,code));
 }
+static bool preview_input(const App *a,int device) {
+ const bool *held=a->input_state[device];
+ switch(device) {
+ case INPUT_3DS:return held[2] && !(held[3] && held[8] && held[9]);
+ case INPUT_WII:return (held[8] && held[5]) || (held[47] && held[46]);
+ case INPUT_CONTROLLER:return held[8];
+ default:return held[15]; /* SDL scancode L */
+ }
+}
+const char *controls_preview_hint(const App *a) {
+ switch(controls_device(a)) {
+ case INPUT_3DS:return "HOLD SELECT TO PREVIEW";
+ case INPUT_WII:return "PREVIEW: PLUS + B / ZL + ZR";
+ case INPUT_CONTROLLER:return "HOLD R STICK TO PREVIEW";
+ default:return "HOLD L TO PREVIEW";
+ }
+}
 void controls_update(App *a,unsigned ms) {
+ bool show_preview=false;
+ if(app_can_preview(a)) for(int device=0;device<INPUT_DEVICES;device++)
+  if((a->desktop?device<=INPUT_CONTROLLER:device==a->console_device) && preview_input(a,device)) {
+   show_preview=true;a->last_input_device=device;break;
+  }
+ if(show_preview || a->appearance_preview) {
+  a->appearance_preview=show_preview;
+  a->menu_confirm_device=-1;a->menu_release_ms=0;
+  memset(a->nav_ms,0,sizeof(a->nav_ms));
+  memcpy(a->input_previous,a->input_state,sizeof(a->input_previous));
+  return;
+ }
+ int pending=a->menu_confirm_device;
+ if(pending>=0 && !a->input_state[pending][a->menu_confirm_code]) {
+  a->menu_confirm_device=-1;
+  if(!a->capturing && a->screen==a->menu_confirm_screen && a->selected==a->menu_confirm_row) {
+   app_input(a,ACT_ACCEPT);
+   a->menu_release_ms=70;
+  }
+ }
  bool capture_consumed=false;
  for(int device=0;device<INPUT_DEVICES;device++) {
   bool *s=a->input_state[device];
@@ -103,8 +140,17 @@ void controls_update(App *a,unsigned ms) {
   } else {a->recovery_ms[device]=0;a->recovered[device]=false;}
   for(int code=0;code<INPUT_CODES;code++) {
    if(!recovery && !capture_consumed && s[code] && !a->input_previous[device][code]) {
-    bool capturing=a->capturing;press(a,device,code);
-    if(capturing && device==controls_bank(a)) capture_consumed=true;
+    bool capturing=a->capturing;
+    if(!capturing && a->settings.ui_style==UI_REDESIGNED && a->screen!=PLAY &&
+       controls_lookup(a,device,code)==CONTROL_CONFIRM) {
+     if(a->menu_confirm_device<0) {
+      a->last_input_device=device;a->menu_confirm_device=device;a->menu_confirm_code=code;
+      a->menu_confirm_screen=a->screen;a->menu_confirm_row=a->selected;a->menu_press_ms=0;
+     }
+    } else {
+     press(a,device,code);
+     if(capturing && device==controls_bank(a)) capture_consumed=true;
+    }
    }
    a->input_previous[device][code]=s[code];
   }
@@ -119,6 +165,8 @@ void controls_update(App *a,unsigned ms) {
  app_boost(a,boost);
 }
 void controls_tick(App *a,unsigned ms) {
+ if(a->menu_confirm_device>=0 && a->menu_press_ms<60) a->menu_press_ms+=ms>60?60:ms;
+ a->menu_release_ms=ms>=a->menu_release_ms?0:a->menu_release_ms-ms;
  if(a->capturing) {if(ms>=a->capture_ms) {a->capturing=false;a->capture_ms=0;a->binding_notice=3;}else a->capture_ms-=ms;}
 }
 void controls_name(const App *a,int device,int code,char *text,size_t size) {

@@ -7,7 +7,7 @@ COMMON := src/core/snake.c src/app/app.c src/app/ui.c src/app/visuals.c src/app/
 CFLAGS := -O2 -std=c11 -Wall -Wextra -Wpedantic $(MACHDEP) -Isrc/core -Isrc/app -I$(LIBOGC_INC)
 .PHONY: all clean
 all: build/wii/Aposnake.dol
-build/wii/Aposnake.elf: $(COMMON) src/platform/wii.c $(wildcard src/app/*.h src/core/*.h)
+build/wii/Aposnake.elf: $(COMMON) src/platform/wii.c assets/branding/wordmark-mask.h $(wildcard src/app/*.h src/core/*.h)
 	mkdir -p build/wii
 	$(CC) $(CFLAGS) $(COMMON) src/platform/wii.c -L$(LIBOGC_LIB) -Wl,-Map,build/wii/Aposnake.map -lwiiuse -lbte -lfat -logc -lm -o $@
 build/wii/Aposnake.dol: build/wii/Aposnake.elf

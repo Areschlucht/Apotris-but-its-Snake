@@ -2,6 +2,7 @@
 #include <SDL.h>
 #include "app.h"
 #include "controls.h"
+#include "visuals.h"
 #include "../../assets/branding/desktop-icon.h"
 #include <stdio.h>
 #include <string.h>
@@ -57,14 +58,20 @@ int main(int argc,char **argv) {
  SDL_GameController *controller=NULL;
  for(int i=0;i<SDL_NumJoysticks();i++) if(SDL_IsGameController(i)) {controller=SDL_GameControllerOpen(i);break;}
  if(smoke) {
+  visual_preset(&a.settings,PRESET_COUNT-1);a.settings.background=0;
   for(int i=0;i<30;i++) app_tick(&a,100);
   draw_app(r,&a);if(!capture(r,"build/menu.bmp")) return 1;
-  app_input(&a,ACT_DOWN);app_input(&a,ACT_ACCEPT);
+  app_input(&a,ACT_RIGHT);app_input(&a,ACT_ACCEPT);
   draw_app(r,&a);if(!capture(r,"build/settings.bmp")) return 1;
   const char *shots[]={"build/gameplay-settings.bmp","build/graphics.bmp","build/colors.bmp","build/video.bmp"};
   for(int category=0;category<4;category++) {
    a.selected=category;app_input(&a,ACT_ACCEPT);draw_app(r,&a);
    if(!capture(r,shots[category])) return 1;
+   if(category==1) {
+    a.appearance_preview=true;draw_app(r,&a);
+    if(!capture(r,"build/appearance-preview.bmp")) return 1;
+    a.appearance_preview=false;
+   }
    if(category==2) {a.selected=PALETTE_SNAKE+1;app_input(&a,ACT_ACCEPT);app_digit(&a,8);app_digit(&a,0);draw_app(r,&a);if(!capture(r,"build/rgb.bmp")) return 1;app_input(&a,ACT_BACK);}
    app_input(&a,ACT_BACK);
   }
@@ -107,7 +114,7 @@ int main(int argc,char **argv) {
   draw_app(r,&a);for(int i=0;i<15;i++) app_tick(&a,100);
   draw_app(r,&a);if(!capture(r,"build/portrait.bmp")) return 1;
   SDL_SetWindowSize(w,400,240);SDL_PumpEvents();a.settings.ui_scale=100;a.screen=SETTINGS;a.selected=3;
-  app_input(&a,ACT_BACK);app_input(&a,ACT_DOWN);app_input(&a,ACT_ACCEPT);
+  app_input(&a,ACT_BACK);app_input(&a,ACT_LEFT);app_input(&a,ACT_DOWN);app_input(&a,ACT_ACCEPT);
   draw_app(r,&a);if(!capture(r,"build/stats.bmp")) return 1;
   app_input(&a,ACT_BACK);app_input(&a,ACT_ACCEPT);
   draw_app(r,&a);if(!capture(r,"build/modes.bmp")) return 1;

@@ -37,8 +37,8 @@ static void begin(App *a) {
  a->settings.runs=add(a->settings.runs,1);a->dirty=true;
 }
 void app_init(App *a,const char *path) {
- memset(a,0,sizeof(*a));a->last_saved_slot=-1;a->console_device=INPUT_3DS;
- a->settings=(Settings){.rules={20,20,7,false,false,false},.grid=1,.mode=MARATHON,.boost=1,.combos=1,.background=1,.integer_scale=1,.fps_position=FPS_TOP_RIGHT,.active_palette_slot=-1};
+ memset(a,0,sizeof(*a));a->last_saved_slot=-1;a->palette_overwrite=-1;a->menu_confirm_device=-1;a->console_device=INPUT_3DS;
+ a->settings=(Settings){.rules={20,20,7,false,false,false},.grid=1,.mode=MARATHON,.boost=1,.combos=1,.background=1,.integer_scale=1,.ui_style=UI_REDESIGNED,.fps_position=FPS_TOP_RIGHT,.active_palette_slot=-1};
  for(int device=0;device<INPUT_DEVICES;device++) controls_defaults(&a->settings,device);
  a->settings.ui_scale=100;visual_preset(&a->settings,0);
  a->preview.random=12345;ui_preview_tick(a,0);
@@ -49,7 +49,7 @@ void app_init(App *a,const char *path) {
  if(!f) return;
  Settings s=a->settings;int wrap,accel;
  int n=fscanf(f,"SNAKE1 %d %d %d %d %d %d %d %d %d",&s.rules.width,&s.rules.height,&s.rules.speed,&wrap,&accel,&s.theme,&s.grid,&s.style,&s.best);
- if(n!=9 || s.rules.width<6 || s.rules.width>30 || s.rules.height<6 || s.rules.height>30 || s.rules.speed<1 || s.rules.speed>20 || wrap<0 || wrap>1 || accel<0 || accel>1 || s.theme<0 || s.theme>=6 || s.grid<0 || s.grid>1 || s.style<0 || s.style>2 || s.best<0 || s.best>LIMIT) {fclose(f);return;}
+ if(n!=9 || s.rules.width<6 || s.rules.width>30 || s.rules.height<6 || s.rules.height>30 || s.rules.speed<1 || s.rules.speed>20 || wrap<0 || wrap>1 || accel<0 || accel>1 || s.theme<0 || s.theme>=PRESET_COUNT || s.grid<0 || s.grid>1 || s.style<0 || s.style>2 || s.best<0 || s.best>LIMIT) {fclose(f);return;}
  s.rules.wrap=wrap;s.rules.accelerate=accel;visual_preset(&s,s.theme);a->settings=s;
  int v[15];
  n=fscanf(f," SNAKE2 %d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&v[0],&v[1],&v[2],&v[3],&v[4],&v[5],&v[6],&v[7],&v[8],&v[9],&v[10],&v[11],&v[12],&v[13],&v[14]);
@@ -102,7 +102,12 @@ void app_init(App *a,const char *path) {
    for(int c=0;extra && c<CONTROL_COUNT;c++) for(int b=0;extra && b<BINDING_SLOTS;b++) extra=fscanf(f," %d",&wii[c][b])==1;
    if(extra && controls_valid((const int (*)[BINDING_SLOTS])wii,INPUT_WII)) memcpy(a->settings.bindings[INPUT_WII],wii,sizeof(wii));
    int overlap;
-   if(extra && fscanf(f," %15s %d",tag,&overlap)==2 && strcmp(tag,"SNAKE8")==0 && (overlap==0 || overlap==1)) a->settings.rules.harmless=overlap;
+   if(extra && fscanf(f," %15s %d",tag,&overlap)==2 && strcmp(tag,"SNAKE8")==0) {
+    if(overlap==0 || overlap==1) a->settings.rules.harmless=overlap;
+    int style;
+    if(fscanf(f," %15s %d",tag,&style)==2 && strcmp(tag,"SNAKE9")==0 && style>=0 && style<UI_STYLE_COUNT)
+     a->settings.ui_style=style;
+   }
   }
  }
  fclose(f);
@@ -124,7 +129,7 @@ bool app_save(App *a,const char *path) {
  for(int device=0;device<3;device++) for(int control=0;control<CONTROL_COUNT;control++) for(int slot=0;slot<BINDING_SLOTS;slot++) if(fprintf(f," %d",s.bindings[device][control][slot])<0) ok=false;
  if(fprintf(f,"\nSNAKE7")<0) ok=false;
  for(int c=0;c<CONTROL_COUNT;c++) for(int b=0;b<BINDING_SLOTS;b++) if(fprintf(f," %d",s.bindings[INPUT_WII][c][b])<0) ok=false;
- if(fprintf(f,"\nSNAKE8 %d",s.rules.harmless)<0) ok=false;
+ if(fprintf(f,"\nSNAKE8 %d\nSNAKE9 %d",s.rules.harmless,s.ui_style)<0) ok=false;
  if(fputc('\n',f)==EOF) ok=false;
  if(fclose(f)!=0) ok=false;
 #ifdef _WIN32
@@ -148,21 +153,26 @@ static void palette_edited(Settings *s) {
  int slot=s->active_palette_slot;
  if(slot>=0 && memcmp(s->palette,s->slots[slot].colors,sizeof(s->palette))!=0) s->active_palette_slot=-1;
 }
+static void apply_palette_slot(Settings *s,int slot) {
+ memcpy(s->palette,s->slots[slot].colors,sizeof(s->palette));
+ visual_apply_palette(s);s->custom_colors=1;s->active_palette_slot=slot;
+}
 static void cycle_palette(Settings *s,int delta) {
- int choices[6+PALETTE_SLOTS],count=6,current=0;
- for(int i=0;i<6;i++) choices[i]=i;
- for(int i=0;i<PALETTE_SLOTS;i++) if(s->slots[i].occupied) choices[count++]=6+i;
- int selected=s->active_palette_slot>=0?6+s->active_palette_slot:s->theme;
+ int choices[PRESET_COUNT+PALETTE_SLOTS],count=PRESET_COUNT,current=0;
+ for(int i=0;i<PRESET_COUNT;i++) choices[i]=i;
+ for(int i=0;i<PALETTE_SLOTS;i++) if(s->slots[i].occupied) choices[count++]=PRESET_COUNT+i;
+ int selected=s->active_palette_slot>=0?PRESET_COUNT+s->active_palette_slot:s->theme;
  for(int i=0;i<count;i++) if(choices[i]==selected) current=i;
  int next=choices[(current+delta+count)%count];
- if(next<6) visual_preset(s,next);
- else {
-  int slot=next-6;memcpy(s->palette,s->slots[slot].colors,sizeof(s->palette));
-  visual_apply_palette(s);s->custom_colors=1;s->active_palette_slot=slot;
- }
+ if(next<PRESET_COUNT) visual_preset(s,next);
+ else apply_palette_slot(s,next-PRESET_COUNT);
+}
+bool app_can_preview(const App *a) {
+ return a->settings.ui_style==UI_REDESIGNED && (a->screen==GRAPHICS || a->screen==COLORS ||
+        a->screen==RGB || a->screen==PALETTE_SAVE || a->screen==PALETTE_VIEW);
 }
 void app_color_adjust(App *a,int delta) {
- if(a->screen!=RGB || a->selected>2) return;
+ if(a->appearance_preview || a->screen!=RGB || a->selected>2) return;
  a->digit_count=a->digit_value=0;
  Color *color=&a->settings.palette[a->color_role];
  unsigned char *channels[]={&color->r,&color->g,&color->b};
@@ -170,7 +180,7 @@ void app_color_adjust(App *a,int delta) {
  *channels[a->selected]=(unsigned char)v;palette_edited(&a->settings);a->dirty=true;
 }
 void app_digit(App *a,int digit) {
- if(a->screen!=RGB || a->selected>2 || digit<0 || digit>9) return;
+ if(a->appearance_preview || a->screen!=RGB || a->selected>2 || digit<0 || digit>9) return;
  if(a->digit_count==3) {a->digit_count=0;a->digit_value=0;}
  int value=a->digit_value*10+digit;
  if(value>255) value=255;
@@ -193,7 +203,7 @@ static void change(App *a,int delta) {
  case OPT_GRID:v=&s->grid;break;case OPT_STYLE:v=&s->style;high=2;break;
  case OPT_BACKGROUND:v=&s->background;high=2;break;
  case OPT_FULLSCREEN:v=&s->fullscreen;break;case OPT_INTEGER:v=&s->integer_scale;break;
- case OPT_FPS:v=&s->show_fps;break;case OPT_FPS_POSITION:v=&s->fps_position;high=3;break;case OPT_UI_SCALE:v=&s->ui_scale;low=50;high=150;step=25;break;
+ case OPT_FPS:v=&s->show_fps;break;case OPT_UI_STYLE:v=&s->ui_style;high=UI_STYLE_COUNT-1;break;case OPT_FPS_POSITION:v=&s->fps_position;high=3;break;case OPT_UI_SCALE:v=&s->ui_scale;low=50;high=150;step=25;break;
  case OPT_PRESET:cycle_palette(s,delta);break;
  case OPT_RED:case OPT_GREEN:case OPT_BLUE:app_color_adjust(a,delta);break;
  default:return;
@@ -219,7 +229,7 @@ static void back(App *a) {
  }
 }
 void app_input(App *a,Action k) {
- if(a->capturing) return;
+ if(a->capturing || a->appearance_preview) return;
  if(a->screen==RGB && k==ACT_ACCEPT && a->digit_count) {a->digit_count=a->digit_value=0;return;}
  a->digit_count=a->digit_value=0;
  if(a->screen==PLAY) {
@@ -236,8 +246,13 @@ void app_input(App *a,Action k) {
   return;
  }
  int n=count(a);if(!n) {if(k==ACT_ACCEPT) back(a);return;}
+ if(a->screen==MENU && a->settings.ui_style==UI_REDESIGNED && k<=ACT_LEFT) {
+  a->selected^=(k==ACT_UP || k==ACT_DOWN)?2:1;
+  return;
+ }
  if(k==ACT_UP) a->selected=(a->selected+n-1)%n;
  if(k==ACT_DOWN) a->selected=(a->selected+1)%n;
+ if(k==ACT_UP || k==ACT_DOWN) a->palette_overwrite=-1;
  if(a->screen==CONTROLS) {
   MenuPage page;ui_page(a,&page);int key=page.items[a->selected].key;
   if(k==ACT_ACCEPT && key==LINK_BACK) back(a);
@@ -250,8 +265,14 @@ void app_input(App *a,Action k) {
  if(a->screen==PALETTE_SAVE || a->screen==PALETTE_VIEW) {
   if(k==ACT_ACCEPT && a->selected==PALETTE_SLOTS) back(a);
   else if(k==ACT_ACCEPT && a->screen==PALETTE_SAVE) {
-   int slot=a->selected;memcpy(a->settings.slots[slot].colors,a->settings.palette,sizeof(a->settings.palette));
-   a->settings.slots[slot].occupied=true;a->dirty=true;a->last_saved_slot=slot;
+   int slot=a->selected;
+   if(a->settings.ui_style==UI_REDESIGNED && a->settings.slots[slot].occupied && a->palette_overwrite!=slot) {
+    a->palette_overwrite=slot;a->last_saved_slot=-1;return;
+   }
+   memcpy(a->settings.slots[slot].colors,a->settings.palette,sizeof(a->settings.palette));
+   a->settings.slots[slot].occupied=true;a->dirty=true;a->last_saved_slot=slot;a->palette_overwrite=-1;
+  } else if(k==ACT_ACCEPT && a->settings.ui_style==UI_REDESIGNED && a->settings.slots[a->selected].occupied) {
+   apply_palette_slot(&a->settings,a->selected);a->dirty=true;
   }
   return;
  }
@@ -259,7 +280,7 @@ void app_input(App *a,Action k) {
   MenuPage page;ui_page(a,&page);const MenuItem *item=&page.items[a->selected];
   if(k==ACT_ACCEPT && item->kind==ITEM_BACK) back(a);
   else if(k==ACT_ACCEPT && item->key==LINK_START_CUSTOM) {a->settings.mode=CUSTOM;begin(a);}
-  else if(k==ACT_ACCEPT && item->key==LINK_SAVE_PALETTE) {a->screen=PALETTE_SAVE;a->selected=0;a->last_saved_slot=-1;a->console_device=INPUT_3DS;}
+  else if(k==ACT_ACCEPT && item->key==LINK_SAVE_PALETTE) {a->screen=PALETTE_SAVE;a->selected=0;a->last_saved_slot=-1;a->palette_overwrite=-1;}
   else if(k==ACT_ACCEPT && item->key==LINK_VIEW_PALETTES) {a->screen=PALETTE_VIEW;a->selected=0;}
   else if(k==ACT_ACCEPT && a->screen==COLORS && item->key>=LINK_ROLE && item->key<LINK_ROLE+PALETTE_COUNT) {a->color_role=item->key-LINK_ROLE;a->screen=RGB;a->selected=0;}
   else if(item->kind==ITEM_VALUE && (k==ACT_LEFT || k==ACT_RIGHT || k==ACT_ACCEPT)) change(a,k==ACT_LEFT?-1:1);
@@ -291,7 +312,7 @@ static int interval(const App *a) {
 }
 void app_tick(App *a,unsigned ms) {
  controls_tick(a,ms);
- a->seed+=ms;if(a->screen!=PLAY) {ui_preview_tick(a,ms);return;}if(ms>250) ms=250;
+ a->seed+=ms;if(a->screen!=PLAY) {if(!a->appearance_preview) ui_preview_tick(a,ms);return;}if(ms>250) ms=250;
  a->run_ms=(unsigned)add((int)a->run_ms,(int)ms);
  a->elapsed+=ms;
  while(a->elapsed>=(unsigned)interval(a) && a->screen==PLAY) {

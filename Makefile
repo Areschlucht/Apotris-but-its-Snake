@@ -16,9 +16,9 @@ all: desktop
 desktop: build/snake
 build:
 	mkdir -p build
-build/snake: $(DESKTOP_RESOURCE) assets/branding/desktop-icon.h $(COMMON) src/platform/desktop.c src/core/snake.h src/app/app.h src/app/ui.h src/app/visuals.h src/app/controls.h | build
+build/snake: $(DESKTOP_RESOURCE) assets/branding/desktop-icon.h $(COMMON) src/platform/desktop.c src/core/snake.h src/app/app.h src/app/ui.h assets/branding/wordmark-mask.h src/app/visuals.h src/app/controls.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SDL_CFLAGS) $(COMMON) src/platform/desktop.c $(DESKTOP_RESOURCE) $(SDL_LIBS) -o $@
-build/tests: $(COMMON) tests/test.c src/core/snake.h src/app/app.h src/app/ui.h src/app/visuals.h src/app/controls.h | build
+build/tests: $(COMMON) tests/test.c src/core/snake.h src/app/app.h src/app/ui.h assets/branding/wordmark-mask.h src/app/visuals.h src/app/controls.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(COMMON) tests/test.c -o $@
 test: build/tests
 	./build/tests

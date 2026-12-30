@@ -67,14 +67,14 @@ static void app(void) {
  Cell head=a.snake.body[0];app_input(&a,ACT_PAUSE);app_tick(&a,250);assert(a.snake.body[0].x==head.x);
  app_input(&a,ACT_PAUSE);assert(a.screen==PLAY);app_tick(&a,125);assert(a.snake.body[0].x==head.x+1);
  FILE *f=fopen(path,"w");assert(f);fputs("SNAKE1 999 1 0 0 0 20 1 0 0",f);fclose(f);app_init(&b,path);assert(b.settings.rules.width==20);
- app_init(&a,"build/no-config.cfg");app_input(&a,ACT_DOWN);app_input(&a,ACT_ACCEPT);app_input(&a,ACT_ACCEPT);
+ app_init(&a,"build/no-config.cfg");app_input(&a,ACT_RIGHT);app_input(&a,ACT_ACCEPT);app_input(&a,ACT_ACCEPT);
  ui_page(&a,&page);assert(a.screen==GAMEPLAY && page.count==3 && page.items[0].key==OPT_BOOST && page.items[1].key==OPT_COMBOS);
  remove(path);puts("App: Marathon first, Custom setup/start/cancel, saved rules, settings separation, pause and corrupt saves passed");
 }
 static void modes_and_saves(void) {
  const char *path="build/modes.cfg";remove(path);App a,b;app_init(&a,path);
- app_input(&a,ACT_DOWN);app_input(&a,ACT_ACCEPT);a.selected=3;app_input(&a,ACT_ACCEPT);
- assert(a.screen==VIDEO);MenuPage page;ui_page(&a,&page);assert(page.count==4 && page.items[0].key==OPT_FPS);a.selected=2;
+ app_input(&a,ACT_RIGHT);app_input(&a,ACT_ACCEPT);a.selected=3;app_input(&a,ACT_ACCEPT);
+ assert(a.screen==VIDEO);MenuPage page;ui_page(&a,&page);assert(page.count==5 && page.items[0].key==OPT_FPS);a.selected=2;
  app_input(&a,ACT_RIGHT);assert(a.settings.ui_scale==125);
  app_input(&a,ACT_BACK);app_input(&a,ACT_BACK);app_input(&a,ACT_UP);
  a.desktop=true;
@@ -127,7 +127,7 @@ static void check_rect(void *context,int x,int y,int w,int h,Color c) {
  for(int i=0;i<COLOR_COUNT;i++) if(memcmp(&c,&d->colors[i],sizeof(c))==0) d->seen[i]=true;
 }
 static void responsive_ui(void) {
- const int sizes[][2]={{160,120},{180,320},{240,160},{256,192},{320,240},{400,240},{640,480},{854,480},{800,480},{1280,720},{1920,1080},{2560,1080}};
+ const int sizes[][2]={{120,90},{160,120},{180,320},{240,160},{256,192},{320,240},{400,240},{640,480},{854,480},{800,480},{1280,720},{1920,1080},{2560,1080},{3440,1440}};
  const Screen screens[]={MENU,SETTINGS,MODES,GAMEPLAY,GRAPHICS,COLORS,RGB,VIDEO,STATS,PLAY,PAUSED,RESULT,CUSTOM_SETUP,PALETTE_SAVE,PALETTE_VIEW,CONTROLS};
  App a;app_init(&a,"build/no-config.cfg");start_mode(&a,CUSTOM);a.desktop=true;
  a.settings.slots[0].occupied=true;memcpy(a.settings.slots[0].colors,a.settings.palette,sizeof(a.settings.palette));a.settings.active_palette_slot=0;
@@ -143,14 +143,17 @@ static void responsive_ui(void) {
     else assert(l.pinned_bottom==2);
     assert(l.top>=0 && l.top+l.visible*l.row<=l.bottom && l.bottom<=sizes[v][1]);
     DrawCheck d={.width=sizes[v][0],.height=sizes[v][1]};
-    app_draw(&a,(Canvas){&d,check_rect,d.width,d.height});assert(d.calls>0);
+    for(int style=0;style<UI_STYLE_COUNT;style++) {
+     a.settings.ui_style=style;
+     d.calls=0;app_draw(&a,(Canvas){&d,check_rect,d.width,d.height});assert(d.calls>0);
+    }
    }
   }
  }
  MenuPage page;a.screen=CUSTOM_SETUP;ui_page(&a,&page);
  UiLayout small=ui_layout(400,240,75,0,&page),large=ui_layout(400,240,150,0,&page);
  assert(small.unit<large.unit && large.visible<small.visible);
- puts("UI: all pages/selections at 12 viewports, 5 scales and 4 FPS corners fit, scroll and draw within bounds");
+ puts("UI: both styles, all pages and selections at 14 viewports, 5 scales and 4 FPS corners draw within bounds");
 }
 static void colors_and_preview(void) {
  App a,b;const char *path="build/colors-test.cfg";remove(path);app_init(&a,path);
@@ -199,7 +202,7 @@ static void colors_and_preview(void) {
  /* Both menu preview and gameplay draw the actual selected colors and skin. */
  for(int i=0;i<PALETTE_COUNT;i++) a.settings.palette[i]=(Color){i*45+1,i*33+2,i*27+3};
  visual_apply_palette(&a.settings);
- a.screen=MENU;a.settings.style=2;
+ a.screen=MENU;a.settings.style=2;a.settings.ui_style=UI_CLASSIC;
  for(int i=0;i<18;i++) a.preview.body[i]=(Cell){25-i,12};
  DrawCheck d={.width=400,.height=240};visual_colors(&a.settings,d.colors);
  app_draw(&a,(Canvas){&d,check_rect,400,240});
@@ -210,6 +213,7 @@ static void colors_and_preview(void) {
 }
 static void palette_slots_and_fps(void) {
  App a,b;const char *path="build/slots-test.cfg";remove(path);app_init(&a,path);MenuPage page;
+ a.settings.ui_style=UI_CLASSIC;
  assert(a.settings.active_palette_slot==-1 && a.settings.fps_position==FPS_TOP_RIGHT);
  a.screen=VIDEO;ui_page(&a,&page);assert(page.items[1].key==OPT_FPS_POSITION);a.selected=1;
  app_input(&a,ACT_RIGHT);assert(a.settings.fps_position==FPS_BOTTOM_LEFT);
@@ -230,7 +234,7 @@ static void palette_slots_and_fps(void) {
  /* Built-ins are followed by occupied slots only, in both directions. */
  app_reset_colors(&a);app_input(&a,ACT_LEFT);assert(a.settings.active_palette_slot==4 && memcmp(a.settings.palette,fifth,sizeof(fifth))==0);
  app_input(&a,ACT_LEFT);assert(a.settings.active_palette_slot==0 && memcmp(a.settings.palette,first,sizeof(first))==0);
- app_input(&a,ACT_LEFT);assert(a.settings.active_palette_slot==-1 && a.settings.theme==5);
+ app_input(&a,ACT_LEFT);assert(a.settings.active_palette_slot==-1 && a.settings.theme==PRESET_COUNT-1);
  app_input(&a,ACT_RIGHT);assert(a.settings.active_palette_slot==0);
  a.selected=6;app_input(&a,ACT_ACCEPT);assert(a.screen==PALETTE_VIEW);ui_page(&a,&page);
  assert(page.items[0].checked && !page.items[4].checked);
@@ -271,7 +275,7 @@ static void pixel_rect(void *context,int x,int y,int w,int h,Color color) {
 static void dots_and_small_fps(void) {
  const int sizes[][2]={{240,160},{256,192},{400,240}};
  for(int viewport=0;viewport<3;viewport++) for(int preset=0;preset<6;preset++) for(int grid=0;grid<=1;grid++) for(int scene=0;scene<2;scene++) {
-  App a;app_init(&a,"build/no-config.cfg");visual_preset(&a.settings,preset);a.settings.grid=grid;a.screen=scene?GRAPHICS:MENU;
+  App a;app_init(&a,"build/no-config.cfg");a.settings.ui_style=UI_CLASSIC;visual_preset(&a.settings,preset);a.settings.grid=grid;a.screen=scene?GRAPHICS:MENU;
   plain_frame.width=dots_frame.width=sizes[viewport][0];plain_frame.height=dots_frame.height=sizes[viewport][1];
   a.settings.background=0;app_draw(&a,(Canvas){&plain_frame,pixel_rect,plain_frame.width,plain_frame.height});
   a.settings.background=2;app_draw(&a,(Canvas){&dots_frame,pixel_rect,dots_frame.width,dots_frame.height});
@@ -430,4 +434,50 @@ static void custom_self_overlap(void) {
  app_init(&b,path);assert(!b.settings.rules.harmless);remove(path);
  puts("Custom overlap: toggle, persistence, legacy default, body crossing, independent walls and fixed mode rules passed");
 }
-int main(void) {core();simulation();app();modes_and_saves();responsive_ui();colors_and_preview();palette_slots_and_fps();dots_and_small_fps();rebinding_and_quit();pause_preserves_background();wii_controls_and_migration();custom_self_overlap();return 0;}
+static void redesigned_style(void) {
+ const char *path="build/ui-style-test.cfg";remove(path);
+ App a,b;app_init(&a,path);assert(a.settings.ui_style==UI_REDESIGNED);
+ app_input(&a,ACT_RIGHT);assert(a.selected==1);
+ bool held[INPUT_CODES]={0};held[0]=true;
+ controls_set_state(&a,INPUT_3DS,held,INPUT_CODES);controls_update(&a,16);
+ assert(a.screen==MENU && a.menu_confirm_device==INPUT_3DS);
+ controls_set_state(&a,INPUT_3DS,NULL,0);controls_update(&a,16);assert(a.screen==SETTINGS);
+ a.selected=3;app_input(&a,ACT_ACCEPT);assert(a.screen==VIDEO);
+ MenuPage page;ui_page(&a,&page);
+ a.selected=page.count-2;assert(page.items[a.selected].key==OPT_UI_STYLE);
+ app_input(&a,ACT_ACCEPT);assert(a.settings.ui_style==UI_CLASSIC);
+ assert(app_save(&a,path));app_init(&b,path);assert(b.settings.ui_style==UI_CLASSIC);
+ app_input(&b,ACT_DOWN);assert(b.selected==1);
+ app_input(&a,ACT_ACCEPT);assert(a.settings.ui_style==UI_REDESIGNED);
+ assert(app_save(&a,path));app_init(&b,path);assert(b.settings.ui_style==UI_REDESIGNED);
+
+ a.console_device=INPUT_3DS;a.screen=RGB;a.selected=0;a.color_role=PALETTE_SNAKE;
+ memset(held,0,sizeof(held));held[2]=true;held[4]=true;
+ controls_set_state(&a,INPUT_3DS,held,INPUT_CODES);controls_update(&a,16);
+ assert(a.appearance_preview && a.selected==0);
+ plain_frame.width=dots_frame.width=400;plain_frame.height=dots_frame.height=240;
+ app_draw(&a,(Canvas){&plain_frame,pixel_rect,400,240});
+ app_tick(&a,500);
+ app_draw(&a,(Canvas){&dots_frame,pixel_rect,400,240});
+ assert(memcmp(plain_frame.pixels,dots_frame.pixels,sizeof(plain_frame.pixels))==0);
+ for(int i=0;i<400*240;i++) {
+  Color pixel=plain_frame.pixels[i];bool known=memcmp(&pixel,&a.settings.colors[COLOR_SHADOW],sizeof(pixel))==0;
+  for(int j=0;j<PALETTE_COUNT;j++) if(memcmp(&pixel,&a.settings.palette[j],sizeof(pixel))==0) known=true;
+  assert(known);
+ }
+ controls_set_state(&a,INPUT_3DS,NULL,0);controls_update(&a,16);
+ assert(!a.appearance_preview && a.screen==RGB && a.selected==0);
+
+ a.screen=PALETTE_SAVE;a.selected=0;app_input(&a,ACT_ACCEPT);
+ Settings before=a.settings;
+ a.settings.palette[PALETTE_TEXT]=(Color){30,80,150};visual_apply_palette(&a.settings);
+ app_input(&a,ACT_ACCEPT);
+ assert(a.palette_overwrite==0 && memcmp(before.slots[0].colors,a.settings.slots[0].colors,sizeof(a.settings.palette))==0);
+ app_input(&a,ACT_ACCEPT);assert(a.palette_overwrite==-1);
+ a.screen=PALETTE_VIEW;app_input(&a,ACT_ACCEPT);assert(a.settings.active_palette_slot==0);
+ assert(app_save(&a,path));app_init(&b,path);
+ assert(b.settings.palette[PALETTE_TEXT].b==150 && b.settings.active_palette_slot==0);
+ remove(path);
+ puts("Redesigned UI: default and Classic persistence, press/release, frozen preview, palette overwrite and apply passed");
+}
+int main(void) {core();simulation();app();modes_and_saves();responsive_ui();colors_and_preview();palette_slots_and_fps();dots_and_small_fps();rebinding_and_quit();pause_preserves_background();wii_controls_and_migration();custom_self_overlap();redesigned_style();return 0;}

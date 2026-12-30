@@ -51,7 +51,19 @@ During play, the top screen runs the game and the bottom screen shows controls.
 The CIA includes the full game, icon, banner, and launch logo. To play from the
 HOME Menu, install `Aposnake.cia` by itself. The installed game stores settings and
 scores in its own 3DS save archive. On first launch it imports an existing
-`sdmc:/3ds/Snake/settings.cfg` if present. The 3DSX continues to use that SD file,+and subsequent changes are saved independently by each launch option.
+`sdmc:/3ds/Snake/settings.cfg` if present. The 3DSX continues to use that SD file, and subsequent changes are saved independently by each launch option.
+
+## UI style and graphics preview
+
+Redesigned is the default on fresh installs and when loading an older save.
+Use **Settings → Video → UI Style** to return to Classic. Aposnake keeps
+the chosen style, palette, and controls in the same save.
+
+In the Redesigned Graphics and Colors screens, hold **Select** on 3DS.
+On Wii, hold **Plus + B** on the sideways Remote or **ZL + ZR** on the Classic
+Controller. On desktop, hold **L** on the keyboard or click and hold the right
+stick on a controller. The game shows a frozen board and scoreboard until you
+release the input.
 
 ## Rebuild
 

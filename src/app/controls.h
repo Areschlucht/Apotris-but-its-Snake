@@ -15,5 +15,6 @@ void controls_tick(App *a,unsigned ms);
 void controls_reset(App *a,int device);
 void controls_name(const App *a,int device,int code,char *text,size_t size);
 void controls_action_name(const App *a,int device,int action,char *text,size_t size);
+const char *controls_preview_hint(const App *a);
 void controls_help(const App *a,char *text,size_t size);
 #endif
